@@ -1,160 +1,47 @@
 package com.MAutils.Components;
 
-import java.util.Timer;
-import java.util.TimerTask;
-
-import com.MAutils.Components.MACam.MeasurementStatus;
-
-import edu.wpi.first.hal.CANData;
-import edu.wpi.first.wpilibj.CAN;
-
-
+import edu.wpi.first.wpilibj.DigitalInput;
+import edu.wpi.first.wpilibj.DutyCycle;
+import edu.wpi.first.wpilibj.PWM;
 
 public class MACam {
 
-    public enum MeasurementStatus {
+    // roboRIO DIO port
+    private final DigitalInput input;
+    private final DutyCycle pwm;
+
+    // ESP32 sends 0-100% for 0-4000 mm
+    private static final double MAX_DISTANCE_MM = 4000.0;
+
+    public MACam(int dioPort) {
+        input = new DigitalInput(dioPort);
+        pwm = new DutyCycle(input);
+
         
-        VALID(0),
-        FAIL_SigmaFail(1),
-        FAIL_SignalFail(2),
-        FAIL_RangeValidMinRangeClipped(3),
-        FAIL_OutOfBoundsFail(4),
-        FAIL_HardwareFail(5),
-        FAIL_RangeValidNoWrapCheckFail(6),
-        FAIL_WrapTargetFail(7),
-        FAIL_XtalkSignalFail(9),
-        FAIL_SynchronizationInt(10),
-        FAIL_MinRangeFail(13),
-        None(255);
-
-        public final int id;
-
-        private MeasurementStatus(int id) {
-            this.id = id;
-        }
-
-        public static MeasurementStatus fromId(int id) {
-            for (MeasurementStatus status : values()) {
-                if (status.id == id) {
-                    return status;
-                }
-            }
-            return None;
-        }
+        
     }
 
-    private static final int BASE_API_ID   = 0x0301; // Sensor 0
-    private static final int CONFIG_API_ID = 0x0305;
+    /**
+     * Returns the distance measured by the VL53L1X in millimeters.
+     */
+    public double getDistanceMM() {
+        double dutyCycle = pwm.getOutput();
 
-    private final CAN can;
-
-    private int distance;
-    private int mode;
-    private int roiCenter;
-    private int roiX;
-    private int roiY;
-    private int status;
-
-    // Desired configuration
-    private int desiredMode      = 1;  
-    private int desiredRoiCenter = 199;
-    private int desiredRoiX      = 8;
-    private int desiredRoiY      = 8;
-
-    private long lastConfigSent = 0;
-
-    private final Timer pollTimer;
-
-    public MACam(int id) {
-        this.can = new CAN(id); 
-
-        pollTimer = new Timer("ToF-CAN-Poller " + id, true);
-
-        pollTimer.scheduleAtFixedRate(new TimerTask() {
-            @Override
-            public void run() {
-                long now = System.currentTimeMillis();
-
-                try {
-                    CANData frame = new CANData();
-
-                    if (can.readPacketLatest(BASE_API_ID, frame) && frame.length >= 8) {
-                        byte[] data = frame.data;
-
-                        distance      = ((data[0] & 0xFF) << 8) | (data[1] & 0xFF);
-                        mode          = data[2] & 0xFF;
-                        roiCenter     = data[3] & 0xFF;
-                        roiX          = data[4] & 0xFF;
-                        roiY          = data[5] & 0xFF;
-                        status  = data[6];
-                    }
-
-                    // Send config if mismatch
-                    if ((mode != desiredMode ||
-                         roiCenter != desiredRoiCenter ||
-                         roiX != desiredRoiX ||
-                         roiY != desiredRoiY) &&
-                         (now - lastConfigSent > 200)) {
-
-                        byte[] config = new byte[] {
-                            (byte) desiredMode,
-                            (byte) desiredRoiCenter,
-                            (byte) desiredRoiX,
-                            (byte) desiredRoiY
-                        };
-
-                        can.writePacket(config, CONFIG_API_ID);
-                        lastConfigSent = now;
-
-                        System.out.printf(
-                            "[ToFCAN] Sent config | Mode: %d, ROI: %d %dx%d%n",
-                            desiredMode, desiredRoiCenter, desiredRoiX, desiredRoiY
-                        );
-                    }
-
-                } catch (Exception e) {
-                    System.err.println("ToFCAN read/send error: " + e.getMessage());
-                }
-            }
-        }, 0, 20); // 20 ms
+        // Convert 0.0-1.0 duty cycle to 0-4000 mm
+        return dutyCycle * MAX_DISTANCE_MM;
     }
 
-    // ---------------- Getters ----------------
-
-    public int getDistance() {
-        return distance;
+    /**
+     * Returns the PWM duty cycle.
+     */
+    public double getDutyCycle() {
+        return pwm.getOutput();
     }
 
-    public int getMode() {
-        return mode;
-    }
-
-    public int getROICenter() {
-        return roiCenter;
-    }
-
-    public int getROISizeX() {
-        return roiX;
-    }
-
-    public int getROISizeY() {
-        return roiY;
-    }
-
-    public MeasurementStatus getStatus() {
-        return MeasurementStatus.fromId(status);
-    }
-
-    // ---------------- Config ----------------
-
-    public void setDesiredConfig(int mode, int center, int x, int y) {
-        this.desiredMode = mode;
-        this.desiredRoiCenter = center;
-        this.desiredRoiX = x;
-        this.desiredRoiY = y;
-    }
-
-    public void stop() {
-        pollTimer.cancel();
+    /**
+     * Free the roboRIO DIO resource.
+     */
+    public void close() {
+        input.close();
     }
 }

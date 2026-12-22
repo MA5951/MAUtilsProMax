@@ -9,6 +9,7 @@ import com.MAutils.PoseEstimation.PoseEstimator;
 import com.MAutils.Simulation.SimulationManager;
 import com.MAutils.Utils.Constants;
 import com.MAutils.Utils.Signal;
+import com.MAutils.Vision.IOs.VisionCameraIO.PoseEstimateType;
 
 import edu.wpi.first.units.measure.Voltage;
 import edu.wpi.first.wpilibj.Alert;
@@ -19,6 +20,8 @@ import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.TimedRobot;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.Robot;
+import frc.robot.Subsystems.Swerve.Swerve;
+import frc.robot.Subsystems.Vision.VisionConstants;
 
 /*
  * Default robot class that handles the main robot lifecycle methods.
@@ -27,10 +30,9 @@ public class DeafultRobot extends TimedRobot {
 
     private static DeafultRobotContainer ROBOT_CONTAINER;
     private double startLoop = 0;
-    private PowerDistribution pdh = new PowerDistribution();
 
     public DeafultRobot() {
-
+        
     }
 
     @Override
@@ -40,7 +42,6 @@ public class DeafultRobot extends TimedRobot {
         PoseEstimator.update();
 
         log();
-
     }
 
     @Override
@@ -125,8 +126,7 @@ public class DeafultRobot extends TimedRobot {
         TelemetryLogger.logCanCanivore("TX", "");// TODO cheack how to do
         TelemetryLogger.logCanCanivore("RX", "");// TODO cheack how to do
         TelemetryLogger.logCanCanivore("Status","");// TODO cheack how to do
-        TelemetryLogger.logPower("Voltage", pdh.getVoltage());
-        TelemetryLogger.logPower("Amp", pdh.getTotalCurrent());
+
 
         TelemetryLogger.logDriverStation("Alliance", DriverStation.getAlliance().toString());
         TelemetryLogger.logDriverStation("Station", DriverStation.getLocation().toString());

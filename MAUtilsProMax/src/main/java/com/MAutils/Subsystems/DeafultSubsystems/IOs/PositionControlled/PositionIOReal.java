@@ -9,6 +9,7 @@ import com.MAutils.Subsystems.DeafultSubsystems.IOs.PowerControlled.PowerIOReal;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.controls.PositionVoltage;
+import com.ctre.phoenix6.signals.GainSchedBehaviorValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.StaticFeedforwardSignValue;
 
@@ -24,29 +25,34 @@ public class PositionIOReal extends PowerIOReal implements PositionSystemIO {
     private StatusSignal<Double> motorError;
     private StatusSignal<Double> motorSetPoint;
 
+    private StatusSignal<Double> motionMagiPose; // TODO magic
+    private StatusSignal<AngularVelocity> motionMagiVelocity; // TODO magic
 
-    private StatusSignal<Double> motionMagiPose; //TODO magic
-    private StatusSignal<AngularVelocity> motionMagiVelocity; //TODO magic
+    private double setPoint = 0; // TODO replace with the loopreference
 
-    private double setPoint = 0; //TODO replace with the loopreference
-
-
-//TODO the unit conversion is correct? need to spicipy more what etch const mean betwwen the factory and the gear 
+    // TODO the unit conversion is correct? need to spicipy more what etch const
+    // mean betwwen the factory and the gear
     public PositionIOReal(PositionSystemConstants systemConstants) {
         super(systemConstants.toPowerSystemConstants());
         this.systemConstants = systemConstants;
 
         motorError = systemConstants.master.motorController.getClosedLoopError(false);
-        motorSetPoint = systemConstants.master.motorController.getClosedLoopReference(false); //TODO this is not the right signal
-        motionMagiPose = systemConstants.master.motorController.getClosedLoopReference(false); 
-        motionMagiVelocity = systemConstants.master.motorController.getVelocity(false); //TODO this is not the right signal
-        StatusSignalsRunner.registerSignals(systemConstants.master.canBusID, motorSetPoint, motorError, motionMagiPose, motionMagiVelocity);
+        motorSetPoint = systemConstants.master.motorController.getClosedLoopReference(false); // TODO this is not the
+                                                                                              // right signal
+        motionMagiPose = systemConstants.master.motorController.getClosedLoopReference(false);
+        motionMagiVelocity = systemConstants.master.motorController.getVelocity(false); // TODO this is not the right
+                                                                                        // signal
+        StatusSignalsRunner.registerSignals(systemConstants.master.canBusID, motorSetPoint, motorError, motionMagiPose,
+                motionMagiVelocity);
 
         configMotors();
     }
 
-    private void configMotors() { //TODO why you doing all of this config agin? you can get the motor config and just edit the part you need
+    private void configMotors() { // TODO why you doing all of this config agin? you can get the motor config and
+                                  // just edit the part you need
         motorConfig.Feedback.SensorToMechanismRatio = systemConstants.GEAR;
+
+        motorConfig.ClosedLoopGeneral.GainSchedErrorThreshold = (systemConstants.TOLERANCE/1.75)/360;
 
         motorConfig.MotorOutput.NeutralMode = systemConstants.IS_BRAKE
                 ? NeutralModeValue.Brake
@@ -55,15 +61,23 @@ public class PositionIOReal extends PowerIOReal implements PositionSystemIO {
         motorConfig.Voltage.PeakForwardVoltage = systemConstants.PEAK_FORWARD_VOLTAGE;
         motorConfig.Voltage.PeakReverseVoltage = systemConstants.PEAK_REVERSE_VOLTAGE;
 
-        motorConfig.CurrentLimits.StatorCurrentLimit = systemConstants.STATOR_CURRENT_LIMIT;
-        motorConfig.CurrentLimits.StatorCurrentLimitEnable = systemConstants.CURRENT_LIMIT_ENABLED;
-
         motorConfig.Slot0.kP = systemConstants.getGainConfig().Kp;
         motorConfig.Slot0.kI = systemConstants.getGainConfig().Ki;
         motorConfig.Slot0.kD = systemConstants.getGainConfig().Kd;
         motorConfig.Slot0.kS = systemConstants.getGainConfig().Ks;
         motorConfig.Slot0.kV = systemConstants.getGainConfig().Kv;
         motorConfig.Slot0.kA = systemConstants.getGainConfig().Ka;
+
+        motorConfig.Slot0.GainSchedBehavior = GainSchedBehaviorValue.UseSlot2;
+
+
+        motorConfig.Slot2.kP = 0;
+        motorConfig.Slot2.kI = 0;
+        motorConfig.Slot2.kD = 0;
+        motorConfig.Slot2.kS = 0;
+        motorConfig.Slot2.kV = 0;
+        motorConfig.Slot2.kA = 0;
+
         motorConfig.Slot0.StaticFeedforwardSign = systemConstants.IS_MOTION_MAGIC
                 ? StaticFeedforwardSignValue.UseVelocitySign
                 : StaticFeedforwardSignValue.UseClosedLoopSign;
@@ -73,32 +87,34 @@ public class PositionIOReal extends PowerIOReal implements PositionSystemIO {
         motorConfig.MotionMagic.MotionMagicJerk = systemConstants.JERK;
 
         motorConfig.OpenLoopRamps.VoltageOpenLoopRampPeriod = systemConstants.RAMP_RATE;
-        motorConfig.ClosedLoopRamps.VoltageClosedLoopRampPeriod = systemConstants.RAMP_RATE; //TODO change to two diff const
+        motorConfig.ClosedLoopRamps.VoltageClosedLoopRampPeriod = systemConstants.RAMP_RATE; // TODO change to two diff
+                                                                                             // const
 
         motorConfig.MotorOutput.Inverted = systemConstants.master.invert;
         systemConstants.master.motorController.getConfigurator().apply(motorConfig);
-        systemConstants.master.motorController.setPosition(systemConstants.START_POSE / systemConstants.POSITION_FACTOR);
+        resetPosition(systemConstants.START_POSE);
 
         for (Motor motor : systemConstants.MOTORS) {
             motorConfig.MotorOutput.Inverted = motor.invert;
-            motor.motorController.getConfigurator().apply(motorConfig); //TODO i think the follower dont need to be config
-            motor.motorController.setControl(follower); 
+            motor.motorController.getConfigurator().apply(motorConfig); // TODO i think the follower dont need to be
+                                                                        // config
+            motor.motorController.setControl(follower);
         }
     }
 
     @Override
     public void setSystemConstants(PositionSystemConstants systemConstants, boolean burnMotor) {
         this.systemConstants = systemConstants;
-        
+
         if (burnMotor) {
             configMotors();
         }
-        
+
     }
 
     @Override
     public void resetPosition(double pose) {
-        systemConstants.master.motorController.setPosition(pose / systemConstants.POSITION_FACTOR/360);
+        systemConstants.master.motorController.setPosition(pose / systemConstants.POSITION_FACTOR / 360);
     }
 
     @Override
@@ -118,40 +134,53 @@ public class PositionIOReal extends PowerIOReal implements PositionSystemIO {
 
     @Override
     public void setVoltage(double volt) {
+        setVoltage(volt,
+                (getStatorCurrent() > systemConstants.MOTOR_LIMIT_CURRENT || getPosition() > systemConstants.MAX_POSE //////// fix add supply
+                        || getSetPoint() > systemConstants.MAX_POSE),
+                (getStatorCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT
+                        || getPosition() < systemConstants.MIN_POSE || getSetPoint() < systemConstants.MIN_POSE));
+    }
+
+    public void setVoltage(double volt, boolean forward, boolean backward) {
         systemConstants.master.motorController.setControl(voltageRequest.withOutput(volt)
                 .withEnableFOC(systemConstants.FOC)
                 .withLimitForwardMotion(
-                        getCurrent() > systemConstants.MOTOR_LIMIT_CURRENT
-                                || getPosition() > systemConstants.MAX_POSE || getSetPoint() > systemConstants.MAX_POSE)
-                .withLimitReverseMotion(getCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT
-                        || getPosition() < systemConstants.MIN_POSE || getSetPoint() < systemConstants.MIN_POSE));
+                        forward)
+                .withLimitReverseMotion(backward));
     }
 
     @Override
     public void setPosition(double position, double voltageFeedForward) {
-        //TODO smae as velocity clamp down the postion value
+        // TODO smae as velocity clamp down the postion value
         setPoint = position;
-        if (systemConstants.IS_MOTION_MAGIC) {
-            systemConstants.master.motorController.setControl(
-                    motionMagicRequest.withPosition(position / systemConstants.POSITION_FACTOR / 360)
-                            .withSlot(0)
-                            .withEnableFOC(systemConstants.FOC)
-                            .withFeedForward(voltageFeedForward)
-                            .withLimitForwardMotion(getCurrent() > systemConstants.MOTOR_LIMIT_CURRENT
-                                    || getPosition() > systemConstants.MAX_POSE|| getSetPoint() > systemConstants.MAX_POSE)
-                            .withLimitReverseMotion(getCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT
-                                    || getPosition() < systemConstants.MIN_POSE || getSetPoint() < systemConstants.MIN_POSE));
-        } else {
-            systemConstants.master.motorController.setControl(
-                    positionRequest.withPosition(position / systemConstants.POSITION_FACTOR / 360)
-                            .withSlot(0)
-                            .withFeedForward(voltageFeedForward)
-                            .withEnableFOC(systemConstants.FOC)
-                            .withLimitForwardMotion(getCurrent() > systemConstants.MOTOR_LIMIT_CURRENT
-                                    || getPosition() > systemConstants.MAX_POSE || getSetPoint() > systemConstants.MAX_POSE)
-                            .withLimitReverseMotion(getCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT
-                                    || getPosition() < systemConstants.MIN_POSE || getSetPoint() < systemConstants.MIN_POSE));
-         }
+
+            if (systemConstants.IS_MOTION_MAGIC) {
+                systemConstants.master.motorController.setControl(
+                        motionMagicRequest.withPosition(position / systemConstants.POSITION_FACTOR / 360)
+                                .withSlot(0)
+                                .withEnableFOC(systemConstants.FOC)
+                                .withFeedForward(voltageFeedForward)
+                                .withLimitForwardMotion(getStatorCurrent() > systemConstants.MOTOR_LIMIT_CURRENT
+                                        || getPosition() > systemConstants.MAX_POSE
+                                        || getSetPoint() > systemConstants.MAX_POSE)
+                                .withLimitReverseMotion(getStatorCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT
+                                        || getPosition() < systemConstants.MIN_POSE
+                                        || getSetPoint() < systemConstants.MIN_POSE));
+            } else {
+                systemConstants.master.motorController.setControl(
+                        positionRequest.withPosition(position / systemConstants.POSITION_FACTOR / 360)
+                                .withSlot(0)
+                                .withFeedForward(voltageFeedForward)
+                                .withEnableFOC(systemConstants.FOC)
+                                .withLimitForwardMotion(getStatorCurrent() > systemConstants.MOTOR_LIMIT_CURRENT
+                                        || getPosition() > systemConstants.MAX_POSE
+                                        || getSetPoint() > systemConstants.MAX_POSE)
+                                .withLimitReverseMotion(getStatorCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT
+                                        || getPosition() < systemConstants.MIN_POSE
+                                        || getSetPoint() < systemConstants.MIN_POSE)); //////////////// fix sdd supply
+            }
+        
+
     }
 
     @Override
@@ -166,13 +195,14 @@ public class PositionIOReal extends PowerIOReal implements PositionSystemIO {
         MALog.log(logPath + "/Set Point", getSetPoint());
         MALog.log(logPath + "/Error", getError());
         MALog.log(logPath + "/At Point", atPoint());
-        MALog.log(logPath + "/Forward Limit", getCurrent() > systemConstants.MOTOR_LIMIT_CURRENT
-        || getPosition() > systemConstants.MAX_POSE || getSetPoint() > systemConstants.MAX_POSE);
-        MALog.log(logPath + "/Reverse Limit", getCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT
-        || getPosition() < systemConstants.MIN_POSE || getSetPoint() < systemConstants.MIN_POSE); 
+        MALog.log(logPath + "/Forward Limit", getStatorCurrent() > systemConstants.MOTOR_LIMIT_CURRENT///////////fix sdd 
+                || getPosition() > systemConstants.MAX_POSE || getSetPoint() > systemConstants.MAX_POSE);
+        MALog.log(logPath + "/Reverse Limit", getStatorCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT//////////fix sdd 
+                || getPosition() < systemConstants.MIN_POSE || getSetPoint() < systemConstants.MIN_POSE);
 
         MALog.log(logPath + "/Motion Magic/Set Point", motionMagiPose.getValueAsDouble());
         MALog.log(logPath + "/Motion Magic/Measurment", motionMagiVelocity.getValueAsDouble());
+
     }
 
     @Override

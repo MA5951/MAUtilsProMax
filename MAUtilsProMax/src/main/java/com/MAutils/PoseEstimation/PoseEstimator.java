@@ -1,18 +1,20 @@
 package com.MAutils.PoseEstimation;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 
 import org.ironmaple.simulation.drivesims.SwerveDriveSimulation;
 
 import com.MAutils.Logger.MALog;
 import com.MAutils.Logger.TelemetryLogger;
-import com.MAutils.Vision.Filters.FiltersConfig;
+import com.MAutils.PoseEstimation.Helpers.HistoryEntry;
+import com.MAutils.PoseEstimation.Helpers.Measurement;
+import com.MAutils.Utils.Constants;
 
 import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rectangle2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.geometry.Twist2d;
@@ -21,46 +23,22 @@ import edu.wpi.first.wpilibj.Timer;
 import frc.robot.Robot;
 import frc.robot.Util.Field;
 
-/**
- * PoseEstimator holds any number of PoseEstimatorSource,
- * fuses them each loop by XY/θ FOM-weighted averages, and corrects for latency
- * by replaying a short history when late measurements arrive.
- */
 public class PoseEstimator {
-    private static final double HISTORY_WINDOW_SEC = 0.5; // must exceed max latency
 
-    // Numerical guard for FOM sums
-    private static final double FOM_EPS = 1e-9;
-
-    /**
-     * Motion sanity limits (used to clamp per-step twist when integrating).
-     * Consider wiring these to drivetrain constants.
-     */
-    private static final double MAX_TRANSLATION_VEL_MPS = 8.0;  // typical fast swerve ballpark
-    private static final double MAX_ANGULAR_VEL_RADPS = 14.0;    // ~800 deg/s ballpark
+    private static final double MAX_TRANSLATION_VEL_MPS = 8.0;
+    private static final double MAX_ANGULAR_VEL_RADPS = 14.0;
 
     private static final List<PoseEstimatorSource> sources = new ArrayList<>();
 
     private static SwerveDriveSimulation swerveSim = null;
     private static boolean outOfFieldBool = false;
 
-    // Pose and time just before our replay buffer begins
     private static Pose2d poseBeforeHistory = new Pose2d();
-    private static double historyStartTime;
 
-    // Recent applied twists, for replay
-    private static final Deque<HistoryEntry> history = new ArrayDeque<>();
+    private static final NavigableMap<Double, HistoryEntry> history = new TreeMap<>();
 
     private static Pose2d currentPose = new Pose2d();
     private static double lastUpdateTime;
-
-    /**
-     * Optional hook: if a source supports pruning, we can ask it to drop
-     * measurements older than our history window.
-     */
-    public interface PrunablePoseEstimatorSource {
-        void pruneBefore(double timestamp);
-    }
 
     public static void setSwerveSim(SwerveDriveSimulation sim) {
         swerveSim = sim;
@@ -78,46 +56,27 @@ public class PoseEstimator {
         double now = Timer.getFPGATimestamp();
         history.clear();
         poseBeforeHistory = newPose;
-        historyStartTime = now;
         currentPose = newPose;
         lastUpdateTime = now;
 
         TelemetryLogger.logPoseEstimator(
-                "Pose reset - X:" + newPose.getX()
-                        + " Y:" + newPose.getY()
-                        + " R:" + newPose.getRotation().getDegrees());
+            "Pose reset - X:" + newPose.getX()
+            + " Y:" + newPose.getY()
+            + " O:" + newPose.getRotation().getDegrees()
+        );
 
         if (!Robot.isReal() && swerveSim != null) {
             swerveSim.setSimulationWorldPose(newPose);
         }
     }
 
-    /** Add odometry / limelight / any other source */
     public static void addSource(PoseEstimatorSource src) {
         TelemetryLogger.logPoseEstimator("Added source: " + src.name);
         sources.add(src);
     }
 
-    /** Call once per robot loop. */
     public static void update() {
-        final double now = Timer.getFPGATimestamp();
-
-        // Ask sources to prune anything older than our history window (optional).
-        pruneSources(now - HISTORY_WINDOW_SEC - 0.05); // small cushion
-
-        // If any source has a measurement stamped before our last update, we need to replay.
-        // NOTE: This assumes sources only report "unconsumed" late packets via hasBefore().
-        // If a source keeps old packets forever and hasBefore() doesn't account for consumption,
-        // it should be fixed inside that source (or implement PrunablePoseEstimatorSource).
-        // if (hasLatePackets()) {
-        //     replayHistory();
-        // }
-
-        // Apply one step at 'now'
-        applyAtTime(now, history, true);
-
-        // Trim old history
-        trimHistory();
+        applyAtTime(Timer.getFPGATimestamp());
     }
 
     public static Pose2d getCurrentPose() {
@@ -127,127 +86,125 @@ public class PoseEstimator {
         return currentPose;
     }
 
-    /** Backward-compatible overall FOM (mean of XY and θ across sources). */
-    public static double getRobotFOM() {
-        return sources.stream()
-                .mapToDouble(s -> s.getFomAt(lastUpdateTime))
-                .average()
-                .orElse(0.0);
+    public static Pose2d getPoseLookAhead(double time, ChassisSpeeds speedsRobotRelative) {
+        return currentPose.exp(
+            new Twist2d(
+                speedsRobotRelative.vxMetersPerSecond * time,
+                speedsRobotRelative.vyMetersPerSecond * time,
+                speedsRobotRelative.omegaRadiansPerSecond * time
+            )
+        );
     }
 
-    /** New: average XY FOM across sources at the last update. */
-    public static double getRobotFOMXY() {
-        return sources.stream()
-                .mapToDouble(s -> s.getFomXYAt(lastUpdateTime))
-                .average()
-                .orElse(0.0);
-    }
-
-    public static Pose2d getPoseLookAhead(double time, ChassisSpeeds speedsRobotRelativ) {
-        return PoseEstimator.getCurrentPose().exp(
-                new Twist2d(
-                        speedsRobotRelativ.vxMetersPerSecond * time,
-                        speedsRobotRelativ.vyMetersPerSecond * time,
-                        speedsRobotRelativ.omegaRadiansPerSecond * time));
-    }
-
-    // —— internal —— //
-
-    /** Pose reconstructed by applying history up to a query time. */
     public static Pose2d getPoseAt(double queryTime) {
         Pose2d pose = poseBeforeHistory;
-        for (HistoryEntry e : history) {
-            if (e.time > queryTime) break;
-            pose = pose.exp(e.twist);
+
+        MALog.log("PE/poseBeforeHistory", pose);
+
+        for (HistoryEntry entry : history.headMap(queryTime, true).values()) {
+            pose = pose.exp(entry.twist);
         }
+
         return pose;
     }
 
-    /** True if any source claims it has a packet older than lastUpdateTime (late/out-of-order). */
-    private static boolean hasLatePackets() {
-        return sources.stream().anyMatch(s -> s.hasBefore(lastUpdateTime));
-    }
+    private static void applyAtTime(double timestamp) {
+        Twist2d fusedTwist = calculateTwist2d(timestamp);
+        Pose2d candidate = currentPose.exp(fusedTwist);
 
-    private static void pruneSources(double pruneBeforeTime) {
-        for (PoseEstimatorSource src : sources) {
-            if (src instanceof PrunablePoseEstimatorSource) {
-                ((PrunablePoseEstimatorSource) src).pruneBefore(pruneBeforeTime);
-            }
-        }
-    }
+        MALog.log("Pose Estimator/Candidate", candidate);
+        MALog.log("PE/ isInHubBlue", Field.HUB_BLUE.contains(candidate.getTranslation()));
+        MALog.log("PE/ isInHubRed", Field.HUB_RED.contains(candidate.getTranslation()));
+        MALog.log("PE/ isOutField", !Field.ALLOWED_FIELD.contains(candidate.getTranslation()));
 
-    /**
-     * Replay from poseBeforeHistory through all history entries, slotting in any late packets.
-     */
-    private static void replayHistory() {
-        // We assume 'history' timestamps are monotonic-increasing. If that invariant is ever broken,
-        // replay should sort (but we avoid allocations/sorts unless needed).
-        Pose2d pose = poseBeforeHistory;
-        Deque<HistoryEntry> newHist = new ArrayDeque<>();
+        if (Field.ALLOWED_FIELD.contains(candidate.getTranslation())
+            && !Field.HUB_BLUE.contains(candidate.getTranslation())
+            && !Field.HUB_RED.contains(candidate.getTranslation())) {
 
-        // Rebuild by re-computing fused twists at each stored history timestamp
-        for (HistoryEntry old : history) {
-            // Temporarily set currentPose so applyAtTime() uses correct base pose while rebuilding
-            currentPose = pose;
-            applyAtTime(old.time, newHist, false);
-            pose = currentPose;
-        }
-
-        MALog.log("Pose Estimator/Replayed Pose", pose);
-
-        // Validate reconstructed pose
-        if (Field.ALLOWED_FIELD.contains(pose.getTranslation()) && 
-        !Field.HUB_BLUE.contains(pose.getTranslation()) &&
-        !Field.HUB_RED.contains(pose.getTranslation())) {
-            history.clear();
-            history.addAll(newHist);
-            currentPose = pose;
-
-            HistoryEntry last = history.peekLast();
-            lastUpdateTime = (last == null) ? historyStartTime : last.time;
-            
-
-            // Keep window sane after replay
-            trimHistory();
-        } else {
-            outOfFieldBool = true;
-            TelemetryLogger.logPoseEstimator(
-                    "Update rejected in replay because pose is outside the field");
-        }
-    }
-
-    /**
-     * Applies the fused twist at timestamp t onto currentPose.
-     *
-     * @param timestamp  integration time
-     * @param targetHist where to write the history entry (can be a temp deque during replay)
-     * @param logNowPose whether to log the final pose
-     */
-    private static void applyAtTime(double timestamp, Deque<HistoryEntry> targetHist, boolean logNowPose) {
-        final double dt = Math.max(0.0, timestamp - lastUpdateTime);
-
-        Twist2d fused = computeFusedTwist(timestamp);
-
-        // Sanity clamp per-step motion to something physically plausible
-        fused = clampTwistByDt(fused, dt);
-
-        Pose2d candidate = currentPose.exp(fused);
-        MALog.log("Pose Estimator/Canidate", candidate);
-
-        if (Field.ALLOWED_FIELD.contains(candidate.getTranslation()) && 
-        !Field.HUB_BLUE.contains(candidate.getTranslation()) &&
-        !Field.HUB_RED.contains(candidate.getTranslation())) {
             currentPose = candidate;
-            targetHist.addLast(new HistoryEntry(timestamp, fused));
+            history.put(timestamp, new HistoryEntry(timestamp, fusedTwist));
             lastUpdateTime = timestamp;
 
-            if (logNowPose) {
-                MALog.log("Pose Estimator/Current Pose", currentPose);
-            }
+            cleanupHistory(Timer.getFPGATimestamp());
+            MALog.log("Pose Estimator/Current Pose", currentPose);
+            MALog.log("Pose Estimator/update?", true);
         } else {
             outOfFieldBool = true;
-            TelemetryLogger.logPoseEstimator("Update rejected at apply at time because pose is outside the field");
+            MALog.log("Pose Estimator/update?, outside of field boundries", false);
         }
+    }
+
+    private static Twist2d calculateTwist2d(double timestamp) {
+        double sumFomXY = 0.0;
+        double sumFomTheta = 0.0;
+
+        double dx = 0.0;
+        double dy = 0.0;
+        double dTheta = 0.0;
+
+        Rotation2d robotHeading = currentPose.getRotation();
+
+        for (PoseEstimatorSource src : sources) {
+            Measurement meas = src.getMeasurement(timestamp);
+            if (meas == null) {
+                continue;
+            }
+
+            double fXY = Math.max(0.0, meas.fomXY);
+            double fTh = Math.max(0.0, meas.fomTheta);
+
+            if (meas.canReaset && meas.pose != null) {
+                // ההפרש במערכת הצירים של המגרש: מיקום הליימלייט פחות המיקום הנוכחי
+                Translation2d fieldDelta = meas.pose.getTranslation().minus(currentPose.getTranslation());
+                // המרה למערכת הצירים של הרובוט עבור Pose2d.exp
+                Translation2d robotDelta = fieldDelta.rotateBy(robotHeading.unaryMinus());
+
+                if (fXY > Constants.MIN_FOM_VALUE) {
+                    dx += robotDelta.getX() * fXY;
+                    dy += robotDelta.getY() * fXY;
+                    sumFomXY += fXY;
+                }
+
+                // אם בעתיד תרצה גם תיקון זווית מהליימלייט עם FOM > 0:
+                if (fTh > Constants.MIN_FOM_VALUE) {
+                    double angleErrorRad = meas.pose.getRotation().minus(robotHeading).getRadians();
+                    dTheta += angleErrorRad * fTh;
+                    sumFomTheta += fTh;
+                }
+            } else if (meas.twist != null) {
+                if (fXY > Constants.MIN_FOM_VALUE) {
+                    dx += meas.twist.dx * fXY;
+                    dy += meas.twist.dy * fXY;
+                    sumFomXY += fXY;
+                }
+
+                if (fTh > Constants.MIN_FOM_VALUE) {
+                    dTheta += meas.twist.dtheta * fTh;
+                    sumFomTheta += fTh;
+                }
+            }
+        }
+
+        final boolean hasXY = sumFomXY > Constants.MIN_FOM_VALUE;
+        final boolean hasTh = sumFomTheta > Constants.MIN_FOM_VALUE;
+
+        MALog.log("Pose Estimator/sumofFOM/XY", sumFomXY);
+        MALog.log("Pose Estimator/sumofFOM/Theta", sumFomTheta);
+
+        double outDx = hasXY ? (dx / sumFomXY) : 0.0;
+        double outDy = hasXY ? (dy / sumFomXY) : 0.0;
+        double outDTh = hasTh ? (dTheta / sumFomTheta) : 0.0;
+
+        Twist2d result = new Twist2d(outDx, outDy, outDTh);
+        if (lastUpdateTime > 0.0 && timestamp > lastUpdateTime) {
+            result = clampTwistByDt(result, timestamp - lastUpdateTime);
+        }
+
+        MALog.log("Pose Estimator/Total Twist/X", result.dx);
+        MALog.log("Pose Estimator/Total Twist/Y", result.dy);
+        MALog.log("Pose Estimator/Total Twist/Theta", result.dtheta);
+
+        return result;
     }
 
     private static Twist2d clampTwistByDt(Twist2d t, double dt) {
@@ -257,89 +214,28 @@ public class PoseEstimator {
         double maxDy = MAX_TRANSLATION_VEL_MPS * dt;
         double maxDTheta = MAX_ANGULAR_VEL_RADPS * dt;
 
-        double dx = clamp(t.dx, -maxDx, maxDx);
-        double dy = clamp(t.dy, -maxDy, maxDy);
-        double dtheta = clamp(t.dtheta, -maxDTheta, maxDTheta);
+        double dx = Math.max(-maxDx, Math.min(maxDx, t.dx));
+        double dy = Math.max(-maxDy, Math.min(maxDy, t.dy));
+        double dtheta = Math.max(-maxDTheta, Math.min(maxDTheta, t.dtheta));
 
         return new Twist2d(dx, dy, dtheta);
     }
 
-    private static double clamp(double v, double lo, double hi) {
-        return Math.max(lo, Math.min(hi, v));
-    }
+    private static void cleanupHistory(double currentTime) {
+        double oldestAllowedTime = currentTime - PoseEstimatorSource.BUFFER_DURATION;
 
-    /**
-     * Weighted average of each source’s twist at exactly timestamp T
-     * (translation weighted by XY FOM; rotation weighted by θ FOM).
-     */
-    private static Twist2d computeFusedTwist(double timestamp) {
-        double sumFomXY = 0.0;
-        double sumFomTheta = 0.0;
+        if (history.isEmpty()) return;
 
-        double dxAcc = 0.0;
-        double dyAcc = 0.0;
-        double dThetaAcc = 0.0;
-
-        for (PoseEstimatorSource src : sources) {
-            Twist2d tt = src.getTwistAt(timestamp);
-            if (tt == null) continue;
-
-            double fXY = src.getFomXYAt(timestamp);
-            double fTh = src.getFomThetaAt(timestamp);
-
-            // Defensive: ignore negative/NaN FOMs
-            if (!(fXY > 0.0)) fXY = 0.0;
-            if (!(fTh > 0.0)) fTh = 0.0;
-
-            dxAcc += tt.dx * fXY;
-            dyAcc += tt.dy * fXY;
-            dThetaAcc += tt.dtheta * fTh;
-
-            sumFomXY += fXY;
-            sumFomTheta += fTh;
+        Double firstValidTime = history.ceilingKey(oldestAllowedTime);
+        if (firstValidTime == null) {
+            return;
         }
 
-        // Avoid division by ~0; allow translation-only or rotation-only fusion
-        final boolean hasXY = sumFomXY > FOM_EPS;
-        final boolean hasTh = sumFomTheta > FOM_EPS;
-
-        if (!hasXY && !hasTh) {
-            return new Twist2d();
+        Map.Entry<Double, HistoryEntry> lastRemoved = history.lowerEntry(firstValidTime);
+        if (lastRemoved != null) {
+            poseBeforeHistory = getPoseAt(lastRemoved.getKey());
         }
 
-       
-        MALog.log("Pose Estimator/sumofFOM/XY", sumFomXY);
-        MALog.log("Pose Estimator/sumofFOM/Theta", sumFomTheta);
-
-        double outDx = hasXY ? (dxAcc / sumFomXY) : 0.0;
-        double outDy = hasXY ? (dyAcc / sumFomXY) : 0.0;
-        double outDTh = hasTh ? (dThetaAcc / sumFomTheta) : 0.0;
-
-        MALog.log("Pose Estimator/Total Twist/X", outDx);
-        MALog.log("Pose Estimator/Total Twist/Y", outDy);
-        MALog.log("Pose Estimator/Total Twist/Theta", outDTh);
-
-        return new Twist2d(outDx, outDy, outDTh);
-    }
-
-    /** Drop anything older than our window and roll poseBeforeHistory forward. */
-    private static void trimHistory() {
-        double cutoff = lastUpdateTime - HISTORY_WINDOW_SEC;
-
-        while (!history.isEmpty() && history.peekFirst().time < cutoff) {
-            HistoryEntry e = history.removeFirst(); // explicit type (more readable here)
-            poseBeforeHistory = poseBeforeHistory.exp(e.twist);
-            historyStartTime = e.time;
-        }
-    }
-
-    private static class HistoryEntry {
-        final double time;
-        final Twist2d twist;
-
-        HistoryEntry(double t, Twist2d tw) {
-            time = t;
-            twist = tw;
-        }
+        history.headMap(firstValidTime, false).clear();
     }
 }

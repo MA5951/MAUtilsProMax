@@ -67,8 +67,12 @@ public abstract class PositionControlledSystem extends PowerControlledSystem {
         return systemIO.getAppliedVolts();
     }
 
-    public double getCurrent() {
-        return systemIO.getCurrent();
+    public double getStatorCurrent() {
+        return systemIO.getStatorCurrent();
+    }
+
+    public double getSupplyCurrent() {
+        return systemIO.getSupplyCurrent();
     }
 
     public double getPosition() {
@@ -81,6 +85,10 @@ public abstract class PositionControlledSystem extends PowerControlledSystem {
 
     public void setVoltage(double voltage) {
         systemIO.setVoltage(voltage);
+    }
+
+    public void setVoltage(double voltage, boolean forward, boolean backward) {
+        systemIO.setVoltage(voltage, forward, backward);
     }
 
     public void setBrakeMode(boolean isBrake) {

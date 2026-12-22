@@ -7,8 +7,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 import com.MAutils.Logger.MALog;
-import com.MAutils.PoseEstimation.PoseEstimationMA;
-import com.MAutils.PoseEstimation.PoseEstimationMA.OdometryObservation;
+
 import com.MAutils.PoseEstimation.PoseEstimator;
 import com.MAutils.PoseEstimation.SwerveDriveEstimator;
 import com.MAutils.Simulation.Simulatables.SwerveSimulation;
@@ -19,7 +18,9 @@ import com.MAutils.Swerve.IOs.PhoenixOdometryThread;
 import com.MAutils.Swerve.IOs.SwerveModule.SwerveModule;
 import com.MAutils.Swerve.IOs.SwerveModule.SwerveModuleTalonFX;
 import com.MAutils.Swerve.IOs.SwerveModule.SwerveModuleIO.SwerveModuleData;
+import com.MAutils.Swerve.Utils.CollisionDetector;
 import com.MAutils.Swerve.Utils.ModuleLimits;
+import com.MAutils.Swerve.Utils.SkidDetector;
 import com.MAutils.Swerve.Utils.SwerveSetPointGeneratorMA;
 import com.MAutils.Swerve.Utils.SwerveSetpoint;
 import com.MAutils.Swerve.Utils.SwerveState;
@@ -28,9 +29,13 @@ import com.MAutils.Utils.DriverStationUtil;
 import com.pathplanner.lib.util.DriveFeedforwards;
 import com.pathplanner.lib.util.swerve.SwerveSetpointGenerator;
 
+import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
+import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.math.geometry.Twist2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.math.kinematics.SwerveDriveOdometry;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.units.measure.Time;
@@ -63,10 +68,10 @@ public class SwerveSystem extends SubsystemBase {
     private SwerveModuleData[] swerveModuleData = new SwerveModuleData[4];
     private final Gyro gyro;
     private ChassisSpeeds currentSpeeds;
-    private SwerveSetpoint swerveSetpoint;
     private final SwerveSetPointGeneratorMA swerveSetPointGeneratorMA;
     private final SwerveModuleState[] currentStates = new SwerveModuleState[4];
     private final SwerveModulePosition[] currentPositions = new SwerveModulePosition[4];
+
 
     private final SwerveSetpointGenerator swerveSetpointGenerator; // TODO you must clean this code as soon as possibal
     private com.pathplanner.lib.util.swerve.SwerveSetpoint currSetpoint = new com.pathplanner.lib.util.swerve.SwerveSetpoint(
@@ -78,46 +83,57 @@ public class SwerveSystem extends SubsystemBase {
                     new SwerveModuleState()
             }, DriveFeedforwards.zeros(4));
 
+    private SwerveModulePosition[] lastPositions = new SwerveModulePosition[] {
+            new SwerveModulePosition(0, new Rotation2d()),
+            new SwerveModulePosition(0, new Rotation2d()),
+            new SwerveModulePosition(0, new Rotation2d()),
+            new SwerveModulePosition(0, new Rotation2d())
+    };
+
+    private Rotation2d lastGyroRotation;
+    private double gyroDelta;
+    private Translation2d totalDelta = new Translation2d(),  deltaDistance;
+
     public SwerveSystem(SwerveSystemConstants swerveConstants) {
-        super();
-        this.swerveConstants = swerveConstants;
 
-        swerveModules = swerveConstants.getModules();
-        gyro = swerveConstants.getGyro();
+    super();
+    this.swerveConstants = swerveConstants;
 
-        currentLimits = () -> swerveConstants.DEFUALT;
+    swerveModules = swerveConstants.getModules();
+    gyro = swerveConstants.getGyro();
 
-        swerveSetpointGenerator = new SwerveSetpointGenerator(swerveConstants.getRobotConfig(),
-                swerveConstants.MAX_STEER_VELOCITY_RADS);
+    currentLimits = () -> swerveConstants.DEFUALT;
 
-        if (!Robot.isReal()) {
-            SimulationManager.registerSimulatable(new SwerveSimulation(swerveConstants));
-        }
+    swerveSetpointGenerator = new SwerveSetpointGenerator(swerveConstants.getRobotConfig(),
+            swerveConstants.MAX_STEER_VELOCITY_RADS);
 
-        swerveDriveEstimator = new SwerveDriveEstimator(swerveConstants, this);
+    if (!Robot.isReal()) {
+        SimulationManager.registerSimulatable(new SwerveSimulation(swerveConstants));
+    }
 
-        PhoenixOdometryThread.getInstance(swerveConstants).start();
+    PhoenixOdometryThread.getInstance(swerveConstants).start();
 
-        odometryLock.lock();
-        gyro.update();
-        for (var module : swerveModules) {
-            module.update();
-        }
-        odometryLock.unlock();
+    odometryLock.lock();
+    gyro.update();
+    for (var module : swerveModules) {
+        module.update();
+    }
+    odometryLock.unlock();
 
-        for (int i = 0; i < swerveModules.length; i++) {
-            currentStates[i] = swerveModules[i].getState();
-        }
+    for (int i = 0; i < swerveModules.length; i++) {
+        currentStates[i] = swerveModules[i].getState();
+    }
 
-        for (int i = 0; i < swerveModules.length; i++) {
-            currentPositions[i] = swerveModules[i].getPosition();
-        }
+    for (int i = 0; i < swerveModules.length; i++) {
+        currentPositions[i] = swerveModules[i].getPosition();
+    }
 
-        // swerveSetpoint = new SwerveSetpoint(new ChassisSpeeds(0, 0, 0),
-        // currentStates, DriveFeedforwards.zeros(4));
+    swerveDriveEstimator = new SwerveDriveEstimator(swerveConstants, this);
 
-        swerveSetPointGeneratorMA = new SwerveSetPointGeneratorMA(swerveConstants.kinematics,
-                swerveConstants.modulesLocationArry);
+    swerveSetPointGeneratorMA = new SwerveSetPointGeneratorMA(swerveConstants.kinematics,
+            swerveConstants.modulesLocationArry);
+
+
     }
 
    
@@ -134,7 +150,7 @@ public class SwerveSystem extends SubsystemBase {
         this.currentState = state;
 
     }
-
+    
     public SwerveState getState() {
         return currentState;
     }
@@ -166,15 +182,9 @@ public class SwerveSystem extends SubsystemBase {
 
         currentSpeeds = swerveConstants.kinematics.toChassisSpeeds(currentStates);
 
-        swerveDriveEstimator.updateOdometry();
+        swerveDriveEstimator.update();
 
-        if (getTiltAngle() < 5) {
-            PoseEstimationMA.getInstance().addOdometryObservation(new OdometryObservation(
-                    Timer.getFPGATimestamp(), currentPositions, Optional.of(Rotation2d.fromDegrees(getGyroData().roll)),
-                    Optional.of(Rotation2d.fromDegrees(getGyroData().pitch)),
-                    Optional.of(Rotation2d.fromDegrees(getGyroData().yaw))),
-                    swerveConstants.kinematics);
-        }
+        
 
         logSwerve();
 
@@ -183,6 +193,10 @@ public class SwerveSystem extends SubsystemBase {
     // Public Methods
     public SwerveModuleState[] getCurrentStates() {
         return currentStates;
+    }
+
+    public SwerveDriveEstimator getSwerveDriveEstimator() {
+        return swerveDriveEstimator;
     }
 
     public Rotation3d getRobotRotation() {
@@ -195,17 +209,13 @@ public class SwerveSystem extends SubsystemBase {
 
     public double getAbsYaw() {
         if (DriverStationUtil.getAlliance() == Alliance.Blue) {
-            return getGyroData().yaw;
+            return MathUtil.inputModulus(getGyroData().yaw, -180.0, 180.0);
         }
-        return getGyroData().yaw + 180;
-
+        return MathUtil.inputModulus(getGyroData().yaw+180, -180.0, 180.0);
     }
 
     public Supplier<Double> getAbsYawSupplier() {
-        if (DriverStationUtil.getAlliance() == Alliance.Blue) {
-            return () -> getGyroData().yaw;
-        }
-        return () -> getGyroData().yaw + 180;
+        return () -> getAbsYaw();
     }
 
     public SwerveModulePosition[] getCurrentPositions() {
@@ -272,6 +282,38 @@ public class SwerveSystem extends SubsystemBase {
 
     public SwerveModule[] getSwerveModules() {
         return swerveModules;
+    }
+
+    public Twist2d getTwist2d(SwerveModulePosition[] currentPositions) {
+
+        Twist2d twist = swerveConstants.kinematics.toTwist2d(lastPositions, currentPositions);
+
+        lastPositions = currentPositions.clone();
+
+        return twist;
+
+    }
+
+    
+    public double getGyroDelta() {
+        Rotation2d currentRotation = getRobotRotation2d();
+        MALog.log("PE/ currentRotation",currentRotation.getDegrees());
+
+
+        if (lastGyroRotation == null) {
+            lastGyroRotation = currentRotation;
+            return 0.0;
+        }
+        MALog.log("PE/ lastRotation",lastGyroRotation.getDegrees());
+
+
+        double delta = currentRotation.getDegrees() - lastGyroRotation.getDegrees();
+
+        lastGyroRotation = currentRotation;
+
+        MALog.log("PE/ GYRO DELTA",delta);
+
+        return delta;
     }
 
     private void logSwerve() {

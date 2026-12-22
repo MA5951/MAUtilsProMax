@@ -59,8 +59,12 @@ public abstract class PowerControlledSystem extends StateSubsystem {
         return systemIO.getAppliedVolts();
     }
 
-    public double getCurrent() {
-        return systemIO.getCurrent();
+    public double getSupplyCurrent() {
+        return systemIO.getSupplyCurrent();
+    }
+
+    public double getStatorCurrent() {
+        return systemIO.getStatorCurrent();
     }
 
     public double getPosition() {

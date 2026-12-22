@@ -49,7 +49,11 @@ public class SwerveSystemConstants {
                 L3(6.12, 3),
                 L1Pluse(7.13, 7),
                 L2Pluse(5.9, 8),
-                L3Pluse(5.36, 9);
+                L3Pluse(5.36, 9),
+                L1MK5(7.03,11),
+                L2MK5(6.03,12),
+                L3MK5(5.27,13);
+
 
                 public final double gearRatio;
                 public final int ratioNumber;
@@ -73,7 +77,7 @@ public class SwerveSystemConstants {
                 }
         }
 
-        public boolean OPTIMIZE = true;
+        public boolean OPTIMIZE = false;
         public double WIDTH = 0.566;
         public double LENGTH = 0.566;
         public double MOI = 1;
@@ -82,7 +86,7 @@ public class SwerveSystemConstants {
         public double BUMPER_WIDTH = WIDTH + 0.16; 
         public double BUMPER_LENGTH = LENGTH + 0.16; 
         public double ROBOT_MASS = 62;
-        public double TURNING_GEAR_RATIO = 150d / 7;
+        public double TURNING_GEAR_RATIO = 287d / 11;// MK5
         public GearRatio DRIVE_GEAR_RATIO = GearRatio.L2;
         public double WHEEL_RADIUS = 0.0508;
         public double WHEEL_CIRCUMFERENCE = 2 * WHEEL_RADIUS * Math.PI;
@@ -94,10 +98,10 @@ public class SwerveSystemConstants {
         public SwerveModuleID[] MODULES_ID_ARRY;
 
         public InvertedValue[] DRIVES_INVERT = new InvertedValue[] {
-                        InvertedValue.Clockwise_Positive,
                         InvertedValue.CounterClockwise_Positive,
                         InvertedValue.Clockwise_Positive,
-                        InvertedValue.CounterClockwise_Positive
+                        InvertedValue.CounterClockwise_Positive,
+                        InvertedValue.Clockwise_Positive
         };
 
         // Piegon
@@ -149,8 +153,8 @@ public class SwerveSystemConstants {
         public boolean DRIVE_ENABLE_CURRENT_LIMIT = true;
 
         // Kinamtics
-        public double MAX_VELOCITY = 4.1;
-        public double MAX_ACCELERATION = 5;
+        public double MAX_VELOCITY = 4.55;
+        public double MAX_ACCELERATION = 10;
         public double MAX_ANGULAR_VELOCITY = MAX_VELOCITY / RADIUS * 0.9;// Radians
         public SwerveDriveKinematics kinematics = new SwerveDriveKinematics(
                         frontLeftLocation, frontRightLocation,

@@ -22,8 +22,6 @@ public abstract class SwerveSystemController extends Command {
     addRequirements(swerveSystem);
     setName("SwerveSystemController");
     setState(new SwerveState("NONE"));
-
-    
   }
 
   protected void setState(SwerveState state) {
@@ -63,5 +61,7 @@ public abstract class SwerveSystemController extends Command {
 
   private void logCurrentState() {
     MALog.log("Subsystems/Swerve/Controllers/SystemController/Current State Speeds", currentSpeeds);
+    MALog.log("Subsystems/Swerve/Controllers/SystemController/Current State Speeds linear", Math.hypot(currentSpeeds.vxMetersPerSecond, currentSpeeds.vyMetersPerSecond));
+
   }
 }

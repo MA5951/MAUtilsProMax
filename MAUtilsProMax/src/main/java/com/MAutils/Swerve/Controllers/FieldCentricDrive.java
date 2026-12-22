@@ -5,7 +5,6 @@ import java.util.function.Supplier;
 
 import com.MAutils.Controllers.MAController;
 import com.MAutils.Logger.MALog;
-import com.MAutils.PoseEstimation.PoseEstimationMA;
 import com.MAutils.PoseEstimation.PoseEstimator;
 import com.MAutils.Swerve.IOs.Gyro.GyroIO.GyroData;
 import com.MAutils.Swerve.SwerveSystem;
@@ -18,7 +17,6 @@ import edu.wpi.first.math.filter.SlewRateLimiter;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import frc.robot.RobotConstants;
 import frc.robot.RobotContainer;
 
 public class FieldCentricDrive extends SwerveController {
@@ -71,26 +69,26 @@ public class FieldCentricDrive extends SwerveController {
                                                                                                       // *
                                                                                                       // constants.MAX_ANGULAR_VELOCITY;
 
-        if (RobotContainer.getRobotState() == RobotConstants.FEEDING_IN_MOTION) {
-            if ((PoseEstimator.getCurrentPose().getRotation().getDegrees() < 0
-                    && PoseEstimator.getCurrentPose().getRotation().getDegrees() < -160
-                    && RobotContainer.getDriverController().getRightX(true, 1) > 0
-                    || RobotContainer.getDriverController().getRightX(true, 1) == 0) && DriverStationUtil.getAlliance() == Alliance.Blue) {// ||
-                                                                                       // (PoseEstimator.getCurrentPose().getRotation().getDegrees()
-                                                                                       // < 0 &&
-                                                                                       // PoseEstimator.getCurrentPose().getRotation().getDegrees()
-                                                                                       // > -180 &&
-                                                                                       // RobotContainer.getDriverController().getRightX(true,
-                                                                                       // 1) < 0)
-                speeds.omegaRadiansPerSecond = 0;
-            }
+        // if (RobotContainer.getRobotState() == RobotConstants.FEEDING_IN_MOTION) {
+        //     if ((PoseEstimator.getCurrentPose().getRotation().getDegrees() < 0
+        //             && PoseEstimator.getCurrentPose().getRotation().getDegrees() < -160
+        //             && RobotContainer.getDriverController().getRightX(true, 1) > 0
+        //             || RobotContainer.getDriverController().getRightX(true, 1) == 0) && DriverStationUtil.getAlliance() == Alliance.Blue) {// ||
+        //                                                                                // (PoseEstimator.getCurrentPose().getRotation().getDegrees()
+        //                                                                                // < 0 &&
+        //                                                                                // PoseEstimator.getCurrentPose().getRotation().getDegrees()
+        //                                                                                // > -180 &&
+        //                                                                                // RobotContainer.getDriverController().getRightX(true,
+        //                                                                                // 1) < 0)
+        //         speeds.omegaRadiansPerSecond = 0;
+        //     }
             
             
-        }
+        //}
 
-        if (RobotContainer.getRobotState() == RobotConstants.SHOOTING_UNLOCKED && speeds.vxMetersPerSecond < -0.25 ) {
-            speeds.vxMetersPerSecond /= 2;
-        }
+        // if (RobotContainer.getRobotState() == RobotConstants.SHOOTING_UNLOCKED && speeds.vxMetersPerSecond < -0.25 ) {
+        //     speeds.vxMetersPerSecond /= 2;
+        // }
 
         speeds = ChassisSpeedsUtil.FromFieldToRobot(speeds,
                 Rotation2d.fromDegrees(gyroDataSupplier.get().yaw - angleOffset));

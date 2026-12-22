@@ -3,6 +3,11 @@ package com.MAutils.RobotControl;
 
 import java.util.ArrayList;
 
+import com.MAutils.Logger.MALog;
+
+import frc.robot.Subsystems.Hood.Hood;
+import frc.robot.Subsystems.Hood.HoodConstants;
+
 public class MRobotState {
 
     public static final MRobotState NONE = new MRobotState("NONE");
@@ -60,8 +65,11 @@ public class MRobotState {
         DeafultRobotContainer.setRobotState(this); 
         onStateSet.run();
 
+
         for (StateSubsystem subsystem : subsystemsArry) {
+
             for (State state : subsystemStates) {
+
                 if (state.getSubsystem().getName().equals(subsystem.getName())) { // TODO change to eauals the object
                                                                                   // not the string
                     subsystem.setState(state);
