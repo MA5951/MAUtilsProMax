@@ -29,8 +29,11 @@ public class PowerIOReal implements PowerSystemIO {
     protected StrictFollower follower;
 
     private StatusSignal<AngularVelocity> motorVelocity;
+    private StatusSignal<AngularVelocity> slaveVelocity;
+
     private StatusSignal<Angle> motorPosition;
-    private StatusSignal<Current> motorCurrent;
+    private StatusSignal<Current> motorSatorCurrent;
+    private StatusSignal<Current> motorSupplyCurrent;
     private StatusSignal<Voltage> motorVoltage;
 
     protected final String logPath;
@@ -45,10 +48,17 @@ public class PowerIOReal implements PowerSystemIO {
         configBaseMotors();
 
         motorVelocity = systemConstants.master.motorController.getVelocity(false);
-        motorCurrent = systemConstants.master.motorController.getStatorCurrent(false);
+        motorSatorCurrent = systemConstants.master.motorController.getStatorCurrent(false);
+        motorSupplyCurrent = systemConstants.master.motorController.getSupplyCurrent(false);
         motorVoltage = systemConstants.master.motorController.getMotorVoltage(false);
         motorPosition = systemConstants.master.motorController.getPosition(false);
-        StatusSignalsRunner.registerSignals(systemConstants.master.canBusID, motorVelocity, motorCurrent,
+
+        if(systemConstants.MOTORS.length >1) {
+            slaveVelocity = systemConstants.MOTORS[1].motorController.getVelocity(false);
+        }
+
+
+        StatusSignalsRunner.registerSignals(systemConstants.master.canBusID, motorVelocity, motorSupplyCurrent, motorSatorCurrent,
                 motorVoltage, motorPosition);
 
         motorConfig.MotorOutput.Inverted = systemConstants.master.invert;
@@ -87,6 +97,9 @@ public class PowerIOReal implements PowerSystemIO {
 
         motorConfig.CurrentLimits.StatorCurrentLimit = systemConstants.STATOR_CURRENT_LIMIT;
         motorConfig.CurrentLimits.StatorCurrentLimitEnable = systemConstants.CURRENT_LIMIT_ENABLED;
+
+        motorConfig.CurrentLimits.SupplyCurrentLimit = systemConstants.SUPPLY_CURRENT_LIMIT;
+        motorConfig.CurrentLimits.SupplyCurrentLimitEnable = systemConstants.SUPPLY_CURRENT_LIMIT_ENABLED;
         
 
         //TODO add limit revers and fowerd
@@ -94,8 +107,13 @@ public class PowerIOReal implements PowerSystemIO {
     }
 
     @Override
-    public double getCurrent() {
-        return motorCurrent.getValueAsDouble();
+    public double getStatorCurrent() {
+        return motorSatorCurrent.getValueAsDouble();
+    }
+
+    @Override
+    public double getSupplyCurrent() {
+        return motorSupplyCurrent.getValueAsDouble();
     }
 
     @Override
@@ -118,6 +136,10 @@ public class PowerIOReal implements PowerSystemIO {
         return ConvUtil.RPStoRPM(motorVelocity.getValueAsDouble());
     }
 
+    public double getSlaveVelocity() {
+        return ConvUtil.RPStoRPM(slaveVelocity.getValueAsDouble());
+    }
+
     @Override
     public double getRawPosition() {
         return motorPosition.getValueAsDouble() * 360;
@@ -132,10 +154,10 @@ public class PowerIOReal implements PowerSystemIO {
         motorConfig.MotorOutput.Inverted = systemConstants.master.invert;
         systemConstants.master.motorController.getConfigurator().apply(motorConfig);  
 
-        MALog.log(logPath + "/Brake Config Master", Timer.getFPGATimestamp());  
+        //MALog.log(logPath + "/Brake Config Master", Timer.getFPGATimestamp());  
         for (Motor motor : systemConstants.MOTORS) {
             motorConfig.MotorOutput.Inverted = motor.invert;
-            MALog.log(logPath + "/Brake Config Slave", Timer.getFPGATimestamp()); 
+            //MALog.log(logPath + "/Brake Config Slave", Timer.getFPGATimestamp()); 
             motor.motorController.getConfigurator().apply(motorConfig);
         }
 
@@ -145,21 +167,30 @@ public class PowerIOReal implements PowerSystemIO {
     @Override
     public void setVoltage(double volt) {
         systemConstants.master.motorController
-                .setControl(voltageRequest.withOutput(volt).withEnableFOC(systemConstants.FOC)
-                        .withLimitForwardMotion(getCurrent() > systemConstants.MOTOR_LIMIT_CURRENT)
-                        .withLimitReverseMotion(getCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT));
+                .setControl(voltageRequest.withOutput(volt).withEnableFOC(systemConstants.FOC));
+                        // .withLimitForwardMotion((getStatorCurrent() > systemConstants.MOTOR_LIMIT_CURRENT))
+                        // .withLimitReverseMotion(getStatorCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT));
     }
 
     @Override
     public void updatePeriodic() {
 
+        if(systemConstants.MOTORS.length >1) {
+            slaveVelocity.refresh();
+            MALog.log(logPath + "/Slave Velocity", getSlaveVelocity());
+            
+        }
+
         MALog.log(logPath + "/Velocity", getVelocity());
+
         MALog.log(logPath + "/Voltage", getAppliedVolts());
-        MALog.log(logPath + "/Current", getCurrent());
+        MALog.log(logPath + "/stator Current", getStatorCurrent());
+        MALog.log(logPath + "/supplay current", getSupplyCurrent());
+
         MALog.log(logPath + "/Position", getPosition());
 
-        MALog.log(logPath + "/Forward Limit", getCurrent() > systemConstants.MOTOR_LIMIT_CURRENT);
-        MALog.log(logPath + "/Reverse Limit", getCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT);
+        MALog.log(logPath + "/Forward Limit", getStatorCurrent() > systemConstants.MOTOR_LIMIT_CURRENT);
+        MALog.log(logPath + "/Reverse Limit", getStatorCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT); ///////FIXXXXXXXXX
     }
 
     @Override

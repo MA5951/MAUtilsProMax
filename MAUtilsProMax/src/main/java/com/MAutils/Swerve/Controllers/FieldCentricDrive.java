@@ -5,7 +5,6 @@ import java.util.function.Supplier;
 
 import com.MAutils.Controllers.MAController;
 import com.MAutils.Logger.MALog;
-import com.MAutils.PoseEstimation.PoseEstimationMA;
 import com.MAutils.PoseEstimation.PoseEstimator;
 import com.MAutils.Swerve.IOs.Gyro.GyroIO.GyroData;
 import com.MAutils.Swerve.SwerveSystem;
@@ -18,7 +17,6 @@ import edu.wpi.first.math.filter.SlewRateLimiter;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import frc.robot.RobotConstants;
 import frc.robot.RobotContainer;
 
 public class FieldCentricDrive extends SwerveController {

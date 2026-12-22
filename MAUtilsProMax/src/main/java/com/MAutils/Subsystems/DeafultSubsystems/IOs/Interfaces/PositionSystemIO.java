@@ -13,6 +13,8 @@ public interface PositionSystemIO extends PowerSystemIO {
 
     void resetPosition(double pose);
 
+    void setVoltage(double volt, boolean forward, boolean backward);
+
     void setSystemConstants(PositionSystemConstants systemConstants, boolean burnMotor);
 
     void setPosition(double position);

@@ -40,8 +40,6 @@ public class VelocityIOReal extends PowerIOReal implements VelocitySystemIO {
         motorConfig.Slot0.kV = systemConstants.getGainConfig().Kv;
         motorConfig.Slot0.kA = systemConstants.getGainConfig().Ka;
 
-
-
         motorConfig.Slot0.StaticFeedforwardSign = StaticFeedforwardSignValue.UseVelocitySign;
 
 
@@ -86,8 +84,8 @@ public class VelocityIOReal extends PowerIOReal implements VelocitySystemIO {
 
         systemConstants.master.motorController.setControl(velocityRequest.withVelocity(Velocity / 60)
                 .withSlot(0) //TODO constance 
-                .withLimitForwardMotion(getCurrent() > systemConstants.MOTOR_LIMIT_CURRENT)
-                .withLimitReverseMotion(getCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT));
+                .withLimitForwardMotion(getStatorCurrent() > systemConstants.MOTOR_LIMIT_CURRENT)
+                .withLimitReverseMotion(getStatorCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT));/////////FIX ADD STATOR
     }
 
     @Override
@@ -100,8 +98,8 @@ public class VelocityIOReal extends PowerIOReal implements VelocitySystemIO {
         systemConstants.master.motorController.setControl(velocityRequest.withVelocity(Velocity / 60)
                 .withSlot(0)
                 .withFeedForward(feedForward) //TODO need to check if this is add to the KV KA KS or insted of, also in postion
-                .withLimitForwardMotion(getCurrent() > systemConstants.MOTOR_LIMIT_CURRENT)
-                .withLimitReverseMotion(getCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT));
+                .withLimitForwardMotion(getStatorCurrent() > systemConstants.MOTOR_LIMIT_CURRENT)
+                .withLimitReverseMotion(getStatorCurrent() < -systemConstants.MOTOR_LIMIT_CURRENT));/// FIXXX ADD SUPPLY
     }
 
     @Override

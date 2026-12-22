@@ -11,7 +11,9 @@ public interface PowerSystemIO {
 
     double getPosition(); //TODO this also shouldt be her 
 
-    double getCurrent(); //TODO add supplycurrent
+    double getStatorCurrent(); 
+
+    double getSupplyCurrent(); 
 
     double getAppliedVolts(); 
 

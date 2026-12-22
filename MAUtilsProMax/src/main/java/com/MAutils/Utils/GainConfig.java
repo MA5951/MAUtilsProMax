@@ -12,6 +12,14 @@ public class GainConfig {
     public double Kv = 0;
     public double Ka = 0; 
 
+    public double KpSlot1 = 0;
+    public double KiSlot1 = 0;
+    public double KdSlot1 = 0;
+    public double KfSlot1 = 0;
+    public double KsSlot1 = 0;
+    public double KvSlot1 = 0;
+    public double KaSlot1 = 0; 
+
     public GainConfig() { //TODO change to private
         
 
@@ -49,6 +57,41 @@ public class GainConfig {
     }
 
     public GainConfig withKA(double Ka) {
+        this.Ka = Ka;
+        return this;
+    }
+
+    public GainConfig withKPSlot1(double Kp) {
+        this.Kp = Kp;
+        return this;
+    }
+    
+    public GainConfig withKISlot1(double Ki) {
+        this.Ki = Ki;
+        return this;
+    }
+
+    public GainConfig withKDSlot1(double Kd) {
+        this.Kd = Kd;
+        return this;
+    }
+
+    public GainConfig withKFSlot1(double Kf) {
+        this.Kf = Kf;
+        return this;
+    }
+
+    public GainConfig withKSSlot1(double Ks) {
+        this.Ks = Ks;
+        return this;
+    }
+
+    public GainConfig withKVSlot1(double Kv) {
+        this.Kv = Kv;
+        return this;
+    }
+
+    public GainConfig withKASlot1(double Ka) {
         this.Ka = Ka;
         return this;
     }

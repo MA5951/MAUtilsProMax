@@ -16,28 +16,33 @@ import frc.robot.Subsystems.Vision.VisionConstants;
 public class AngleAdjustController extends SwerveController {
 
     private PIDController pidController;
-    private Supplier<Double> angleSupplier;
-    private Supplier<Double> setPointSupplier;
+    private Supplier<Double> angleSupplier = () -> 0d;;
+    private Supplier<Double> setPointSupplier = () -> 0d;;
     private double angleOffset = 0;
+    private boolean isToggleSetPoint;
+    private boolean atPoint = false;
 
-    public AngleAdjustController(SwerveSystemConstants swerveSystem, PIDController pidController) {
+
+
+    public AngleAdjustController(SwerveSystemConstants swerveSystem, PIDController pidController, boolean isToggleSetPoint) {
         super("Angle Adjust Controller");
         this.pidController = pidController;
-        this.angleSupplier = () -> 0d; //TODO ?
-        this.setPointSupplier = () -> 0d;
 
         pidController.setSetpoint(angleOffset);
         //withGyroSupplier(() -> SwerveSystem.getInstance(swerveSystem).getAbsYaw()); //TODO GALDO
         //TODO just make it look lika a normal code init angleSupplier like a normal person
 
+        this.isToggleSetPoint = isToggleSetPoint;
     }
 
-    public AngleAdjustController(PIDController pidController, Supplier<Double> angleSupplier) {
+    public AngleAdjustController(PIDController pidController, Supplier<Double> angleSupplier, boolean isToggleSetPoint) {
         super("Angle Adjust Controller");
         this.pidController = pidController;
         this.angleSupplier = angleSupplier;
 
         pidController.setSetpoint(angleOffset);
+        this.isToggleSetPoint = isToggleSetPoint;
+
     }
 
     public AngleAdjustController withGyroSupplier(Supplier<Double> angleSupplier) { //TODO rename to setAngleSupplier
@@ -67,23 +72,20 @@ public class AngleAdjustController extends SwerveController {
 
     public void updateSpeeds() {
         pidController.setSetpoint(setPointSupplier.get() + angleOffset);
-        speeds.omegaRadiansPerSecond = pidController.calculate(angleSupplier.get());
+        double tempAngle = pidController.calculate(angleSupplier.get());
+        if(isToggleSetPoint && atSetpoint()) {
+            speeds.omegaRadiansPerSecond = 0;
+        } else {
+            speeds.omegaRadiansPerSecond = tempAngle ;
+        }  
     }
 
     public boolean atSetpoint() {
-        return pidController.atSetpoint();
+        return atPoint = pidController.atSetpoint();
     }
 
     public double getSetpoint() {
         return pidController.getSetpoint();
-    }
-
-    public static double getAbsAngleToTarget(Pose2d currPose2d, Pose2d targetPose2d) {
-        double xDis = targetPose2d.getX() - currPose2d.getX();
-        double yDis = targetPose2d.getY() - currPose2d.getY();
-        double angle = Math.atan2(yDis, xDis);
-
-        return Math.toDegrees(angle);
     }
 
     @Override

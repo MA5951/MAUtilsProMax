@@ -59,119 +59,119 @@ public class PhoenixOdometryThread extends Thread {
         + " bus.");
   }
 
-  @Override
-  public void start() {
-    if (timestampQueues.size() > 0) {
-      super.start();
-    }
-  }
+  //@Override
+  // public void start() {
+  //   if (timestampQueues.size() > 0) {
+  //     super.start();
+  //   }
+  // }
 
   /** Registers a Phoenix signal to be read from the thread. */
-  public Queue<Double> registerSignal(StatusSignal<Angle> signal) {
-    Queue<Double> queue = new ArrayBlockingQueue<>(20);
-    signalsLock.lock();
-    SwerveSystem.odometryLock.lock();
-    try {
-      BaseStatusSignal[] newSignals = new BaseStatusSignal[phoenixSignals.length + 1];
-      System.arraycopy(phoenixSignals, 0, newSignals, 0, phoenixSignals.length);
-      newSignals[phoenixSignals.length] = signal;
-      phoenixSignals = newSignals;
-      phoenixQueues.add(queue);
-    } catch (Exception e) {
-      TelemetryLogger.logSwerve("Error registering Phoenix signal in PhoenixOdometryThread: " + e.getMessage());
-    } finally {
-      signalsLock.unlock();
-      SwerveSystem.odometryLock.unlock();
-    }
-    return queue;
-  }
+  //public Queue<Double> registerSignal(StatusSignal<Angle> signal) {
+  //   Queue<Double> queue = new ArrayBlockingQueue<>(20);
+  //   signalsLock.lock();
+  //   SwerveSystem.odometryLock.lock();
+  //   try {
+  //     BaseStatusSignal[] newSignals = new BaseStatusSignal[phoenixSignals.length + 1];
+  //     System.arraycopy(phoenixSignals, 0, newSignals, 0, phoenixSignals.length);
+  //     newSignals[phoenixSignals.length] = signal;
+  //     phoenixSignals = newSignals;
+  //     phoenixQueues.add(queue);
+  //   } catch (Exception e) {
+  //     TelemetryLogger.logSwerve("Error registering Phoenix signal in PhoenixOdometryThread: " + e.getMessage());
+  //   } finally {
+  //     signalsLock.unlock();
+  //     SwerveSystem.odometryLock.unlock();
+  //   }
+  //   return queue;
+  // }
 
   /** Registers a generic signal to be read from the thread. */
-  public Queue<Double> registerSignal(DoubleSupplier signal) {
-    Queue<Double> queue = new ArrayBlockingQueue<>(20);
-    signalsLock.lock();
-    SwerveSystem.odometryLock.lock();
-    try {
-      genericSignals.add(signal);
-      genericQueues.add(queue);
-    } catch (Exception e) {
-      TelemetryLogger.logSwerve("Error registering generic signal in PhoenixOdometryThread: " + e.getMessage());
-    } finally {
-      signalsLock.unlock();
-      SwerveSystem.odometryLock.unlock();
-    }
-    return queue;
-  }
+ // public Queue<Double> registerSignal(DoubleSupplier signal) {
+  //   Queue<Double> queue = new ArrayBlockingQueue<>(20);
+  //   signalsLock.lock();
+  //   SwerveSystem.odometryLock.lock();
+  //   try {
+  //     genericSignals.add(signal);
+  //     genericQueues.add(queue);
+  //   } catch (Exception e) {
+  //     TelemetryLogger.logSwerve("Error registering generic signal in PhoenixOdometryThread: " + e.getMessage());
+  //   } finally {
+  //     signalsLock.unlock();
+  //     SwerveSystem.odometryLock.unlock();
+  //   }
+  //   return queue;
+  // }
 
   /** Returns a new queue that returns timestamp values for each sample. */
-  public Queue<Double> makeTimestampQueue() {
-    Queue<Double> queue = new ArrayBlockingQueue<>(20);
-    SwerveSystem.odometryLock.lock();
-    try {
-      timestampQueues.add(queue);
-    } catch (Exception e) {
-      TelemetryLogger.logSwerve("Error registering timestamp queue in PhoenixOdometryThread: " + e.getMessage());
-    } finally {
-      SwerveSystem.odometryLock.unlock();
-    }
-    return queue;
-  }
+ // public Queue<Double> makeTimestampQueue() {
+  //   Queue<Double> queue = new ArrayBlockingQueue<>(20);
+  //   SwerveSystem.odometryLock.lock();
+  //   try {
+  //     timestampQueues.add(queue);
+  //   } catch (Exception e) {
+  //     TelemetryLogger.logSwerve("Error registering timestamp queue in PhoenixOdometryThread: " + e.getMessage());
+  //   } finally {
+  //     SwerveSystem.odometryLock.unlock();
+  //   }
+  //   return queue;
+  // }
 
-  @Override
-  public void run() {
-    // DO NOT COPY UNLESS YOU UNDERSTAND THE CONSEQUENCES
-    // https://docs.advantagekit.org/getting-started/template-projects/spark-swerve-template#real-time-thread-priority
-    Threads.setCurrentThreadPriority(true, 1);//TODO why? i am not sure we whant this
+  //@Override
+  // public void run() {
+  //   // DO NOT COPY UNLESS YOU UNDERSTAND THE CONSEQUENCES
+  //   // https://docs.advantagekit.org/getting-started/template-projects/spark-swerve-template#real-time-thread-priority
+  //   Threads.setCurrentThreadPriority(true, 1);//TODO why? i am not sure we whant this
 
-    while (true) {
-      // Wait for updates from all signals
-      signalsLock.lock();
-      try {
-        if (isCANFD && phoenixSignals.length > 0) {
-          BaseStatusSignal.waitForAll(2/constants.ODOMETRY_UPDATE_RATE ,phoenixSignals);
-        } else {
-          // "waitForAll" does not support blocking on multiple signals with a bus
-          // that is not CAN FD, regardless of Pro licensing. No reasoning for this
-          // behavior is provided by the documentation.
-          Thread.sleep((long) (1000.0 / constants.ODOMETRY_UPDATE_RATE));
-          if (phoenixSignals.length > 0) BaseStatusSignal.refreshAll(phoenixSignals);
-        }
-      } catch (InterruptedException e) {
-        e.printStackTrace();
-      } finally {
-        signalsLock.unlock();
-      }
+  //   while (true) {
+  //     // Wait for updates from all signals
+  //     signalsLock.lock();
+  //     try {
+  //       if (isCANFD && phoenixSignals.length > 0) {
+  //         BaseStatusSignal.waitForAll(2/constants.ODOMETRY_UPDATE_RATE ,phoenixSignals);
+  //       } else {
+  //         // "waitForAll" does not support blocking on multiple signals with a bus
+  //         // that is not CAN FD, regardless of Pro licensing. No reasoning for this
+  //         // behavior is provided by the documentation.
+  //         Thread.sleep((long) (1000.0 / constants.ODOMETRY_UPDATE_RATE));
+  //         if (phoenixSignals.length > 0) BaseStatusSignal.refreshAll(phoenixSignals);
+  //       }
+  //     } catch (InterruptedException e) {
+  //       e.printStackTrace();
+  //     } finally {
+  //       signalsLock.unlock();
+  //     }
 
-      // Save new data to queues
-      SwerveSystem.odometryLock.lock();
-      try {
-        // Sample timestamp is current FPGA time minus average CAN latency
-        //     Default timestamps from Phoenix are NOT compatible with
-        //     FPGA timestamps, this solution is imperfect but close
-        double timestamp = RobotController.getFPGATime() / 1e6;
-        double totalLatency = 0.0;
-        for (BaseStatusSignal signal : phoenixSignals) {
-          totalLatency += signal.getTimestamp().getLatency();
-        }
-        if (phoenixSignals.length > 0) {
-          timestamp -= totalLatency / phoenixSignals.length;
-        }
+  //     // Save new data to queues
+  //     SwerveSystem.odometryLock.lock();
+  //     try {
+  //       // Sample timestamp is current FPGA time minus average CAN latency
+  //       //     Default timestamps from Phoenix are NOT compatible with
+  //       //     FPGA timestamps, this solution is imperfect but close
+  //       double timestamp = RobotController.getFPGATime() / 1e6;
+  //       double totalLatency = 0.0;
+  //       for (BaseStatusSignal signal : phoenixSignals) {
+  //         totalLatency += signal.getTimestamp().getLatency();
+  //       }
+  //       if (phoenixSignals.length > 0) {
+  //         timestamp -= totalLatency / phoenixSignals.length;
+  //       }
 
-        // Add new samples to queues
-        for (int i = 0; i < phoenixSignals.length; i++) {
-          phoenixQueues.get(i).offer(phoenixSignals[i].getValueAsDouble());
-        }
-        for (int i = 0; i < genericSignals.size(); i++) {
-          genericQueues.get(i).offer(genericSignals.get(i).getAsDouble());
-        }
-        for (int i = 0; i < timestampQueues.size(); i++) {
-          timestampQueues.get(i).offer(timestamp);
-        }
-      } catch (Exception e) {
-        TelemetryLogger.logSwerve("Error in PhoenixOdometryThread run loop: " + e.getMessage());//TODO: Cheack timing and that runs correctly
-      } finally {
-        SwerveSystem.odometryLock.unlock();
-      }
-    }
-  }
+  //       // Add new samples to queues
+  //       for (int i = 0; i < phoenixSignals.length; i++) {
+  //         phoenixQueues.get(i).offer(phoenixSignals[i].getValueAsDouble());
+  //       }
+  //       for (int i = 0; i < genericSignals.size(); i++) {
+  //         genericQueues.get(i).offer(genericSignals.get(i).getAsDouble());
+  //       }
+  //       for (int i = 0; i < timestampQueues.size(); i++) {
+  //         timestampQueues.get(i).offer(timestamp);
+  //       }
+  //     } catch (Exception e) {
+  //       TelemetryLogger.logSwerve("Error in PhoenixOdometryThread run loop: " + e.getMessage());//TODO: Cheack timing and that runs correctly
+  //     } finally {
+  //       SwerveSystem.odometryLock.unlock();
+  //     }
+  //   }
+  // }
 }

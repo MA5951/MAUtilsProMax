@@ -115,6 +115,11 @@ public class VelocitySystemConstants extends DeafultSystemConstants<VelocitySyst
             return this;
         }
 
+        public Builder supplyCurrentLimit(boolean enabled, double limit) {
+            base.supplyCurrentLimit(enabled, limit);
+            return this;
+        }
+
         public Builder peakVoltage(double forward, double reverse) {
             base.peakVoltage(forward, reverse);
             return this;

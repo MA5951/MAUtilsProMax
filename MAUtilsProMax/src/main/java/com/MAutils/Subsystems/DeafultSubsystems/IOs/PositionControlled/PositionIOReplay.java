@@ -55,4 +55,11 @@ public class PositionIOReplay extends PowerIOReplay implements PositionSystemIO 
         // throw new UnsupportedOperationException("Unimplemented method 'resetPosition'");
     }
 
+    @Override
+    public void setVoltage(double volt, boolean forward, boolean backward) {
+        
+    }
+
+
+
 }

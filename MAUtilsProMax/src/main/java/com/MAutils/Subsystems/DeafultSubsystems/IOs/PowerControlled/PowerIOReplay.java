@@ -76,5 +76,15 @@ public class PowerIOReplay implements PowerSystemIO {
     public void setSystemConstants(PowerSystemConstants systemConstants) {
     }
 
+    @Override
+    public double getStatorCurrent() {
+        return 0;
+    }
+
+    @Override
+    public double getSupplyCurrent() {
+        return 0;
+    }
+
     
 }

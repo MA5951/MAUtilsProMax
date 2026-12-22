@@ -7,8 +7,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 import com.MAutils.Logger.MALog;
-import com.MAutils.PoseEstimation.PoseEstimationMA;
-import com.MAutils.PoseEstimation.PoseEstimationMA.OdometryObservation;
+
 import com.MAutils.PoseEstimation.PoseEstimator;
 import com.MAutils.PoseEstimation.SwerveDriveEstimator;
 import com.MAutils.Simulation.Simulatables.SwerveSimulation;
@@ -30,6 +29,7 @@ import com.MAutils.Utils.DriverStationUtil;
 import com.pathplanner.lib.util.DriveFeedforwards;
 import com.pathplanner.lib.util.swerve.SwerveSetpointGenerator;
 
+import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Translation2d;
@@ -150,7 +150,7 @@ public class SwerveSystem extends SubsystemBase {
         this.currentState = state;
 
     }
-
+    
     public SwerveState getState() {
         return currentState;
     }
@@ -184,13 +184,7 @@ public class SwerveSystem extends SubsystemBase {
 
         swerveDriveEstimator.update();
 
-        if (getTiltAngle() < 5) {
-            PoseEstimationMA.getInstance().addOdometryObservation(new OdometryObservation(
-                    Timer.getFPGATimestamp(), currentPositions, Optional.of(Rotation2d.fromDegrees(getGyroData().roll)),
-                    Optional.of(Rotation2d.fromDegrees(getGyroData().pitch)),
-                    Optional.of(Rotation2d.fromDegrees(getGyroData().yaw))),
-                    swerveConstants.kinematics);
-        }
+        
 
         logSwerve();
 
@@ -215,17 +209,13 @@ public class SwerveSystem extends SubsystemBase {
 
     public double getAbsYaw() {
         if (DriverStationUtil.getAlliance() == Alliance.Blue) {
-            return getGyroData().yaw;
+            return MathUtil.inputModulus(getGyroData().yaw, -180.0, 180.0);
         }
-        return getGyroData().yaw + 180;
-
+        return MathUtil.inputModulus(getGyroData().yaw+180, -180.0, 180.0);
     }
 
     public Supplier<Double> getAbsYawSupplier() {
-        if (DriverStationUtil.getAlliance() == Alliance.Blue) {
-            return () -> getGyroData().yaw;
-        }
-        return () -> (getGyroData().yaw + 180);
+        return () -> getAbsYaw();
     }
 
     public SwerveModulePosition[] getCurrentPositions() {

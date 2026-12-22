@@ -1,6 +1,7 @@
 
 package com.MAutils.Swerve.IOs.Gyro;
 
+import java.util.Deque;
 import java.util.Queue;
 
 import com.MAutils.CanBus.StatusSignalsRunner;
@@ -28,8 +29,8 @@ public class GyroPiegon implements GyroIO {
     private final StatusSignal<AngularVelocity> yawRate;
     private final StatusSignal<LinearAcceleration> accelX;
     private final StatusSignal<LinearAcceleration> accelY;
-    private Queue<Double> yawPositionQueue;
-    private Queue<Double> yawTimestampQueue;
+    // private Queue<Double> yawPositionQueue;
+    // private Queue<Double> yawTimestampQueue = new Queue<Double>();
 
     public GyroPiegon(SwerveSystemConstants constants) {
         piegon = new Pigeon2(constants.PIEGEON_CAN_ID.id, constants.PIEGEON_CAN_ID.bus);
@@ -44,8 +45,8 @@ public class GyroPiegon implements GyroIO {
         accelY = piegon.getAccelerationY(false);
         //TODO add accelZ
 
-        yawTimestampQueue = PhoenixOdometryThread.getInstance(constants).makeTimestampQueue(); 
-        yawPositionQueue = PhoenixOdometryThread.getInstance(constants).registerSignal(yawAngle.clone());
+        // yawTimestampQueue = PhoenixOdometryThread.getInstance(constants).makeTimestampQueue(); 
+        // yawPositionQueue = PhoenixOdometryThread.getInstance(constants).registerSignal(yawAngle.clone());
 
         BaseStatusSignal.setUpdateFrequencyForAll(
                 constants.ODOMETRY_UPDATE_RATE, yawAngle);
@@ -68,13 +69,13 @@ public class GyroPiegon implements GyroIO {
         gyroData.accelY = accelY.getValue().in(Gs);
         //TODO need to log the yawTimestampQueue and yawPositionQueue
 
-        gyroData.odometryYawTimestamps = yawTimestampQueue.stream().mapToDouble((Double value) -> value).toArray();
-        gyroData.odometryYawPositions = yawPositionQueue.stream()
-                .map((Double value) -> Rotation2d.fromDegrees(value))
-                .toArray(Rotation2d[]::new);
+        // gyroData.odometryYawTimestamps = yawTimestampQueue.stream().mapToDouble((Double value) -> value).toArray();
+        // // gyroData.odometryYawPositions = yawPositionQueue.stream()
+        //         .map((Double value) -> Rotation2d.fromDegrees(value))
+        //         .toArray(Rotation2d[]::new);
 
-        yawTimestampQueue.clear();
-        yawPositionQueue.clear();
+        // yawTimestampQueue.clear();
+        // yawPositionQueue.clear();
     }
 
 }

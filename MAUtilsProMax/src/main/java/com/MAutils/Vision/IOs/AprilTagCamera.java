@@ -3,8 +3,7 @@ package com.MAutils.Vision.IOs;
 import java.util.function.Supplier;
 
 import com.MAutils.Logger.MALog;
-import com.MAutils.PoseEstimation.PoseEstimationMA;
-import com.MAutils.PoseEstimation.PoseEstimationMA.VisionObservation;
+
 import com.MAutils.PoseEstimation.PoseEstimator;
 import com.MAutils.PoseEstimation.PoseEstimatorSource;
 import com.MAutils.Vision.Filters.AprilTagsFilters;
@@ -123,10 +122,8 @@ public class AprilTagCamera extends Camera {
             visionTs = getVisionTimetemp();
             visionTwsit = getRobotRelaticTwist(visionPose, visionTs);
             
-            poseEstimatorSource.capture(visionTwsit, Timer.getTimestamp(), oFom, xyFom, aprilTagFilters.isNeededToResetPose(), visionPose);
+            poseEstimatorSource.capture(visionTwsit, Timer.getTimestamp(), oFom, xyFom, aprilTagFilters.isNeededToResetPose() ,visionPose, true);
             MALog.log("Subsystems/Vision/Cameras/" + name + "/Odometry", "Odometry captured");
-            MALog.log("Subsystems/Vision/Cameras/" + name + "/reasetPose", aprilTagFilters.isNeededToResetPose());
-
         
             
         }

@@ -77,7 +77,7 @@ public class SwerveSystemConstants {
                 }
         }
 
-        public boolean OPTIMIZE = true;
+        public boolean OPTIMIZE = false;
         public double WIDTH = 0.566;
         public double LENGTH = 0.566;
         public double MOI = 1;
@@ -153,8 +153,8 @@ public class SwerveSystemConstants {
         public boolean DRIVE_ENABLE_CURRENT_LIMIT = true;
 
         // Kinamtics
-        public double MAX_VELOCITY = 4.1;
-        public double MAX_ACCELERATION = 5;
+        public double MAX_VELOCITY = 4.55;
+        public double MAX_ACCELERATION = 10;
         public double MAX_ANGULAR_VELOCITY = MAX_VELOCITY / RADIUS * 0.9;// Radians
         public SwerveDriveKinematics kinematics = new SwerveDriveKinematics(
                         frontLeftLocation, frontRightLocation,

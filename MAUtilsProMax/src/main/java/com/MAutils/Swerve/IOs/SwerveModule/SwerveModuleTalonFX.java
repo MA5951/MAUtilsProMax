@@ -41,14 +41,14 @@ public class SwerveModuleTalonFX implements SwerveModuleIO {
     protected final TalonFXConfiguration turnTalonConfig = new TalonFXConfiguration();
 
     private final StatusSignal<Angle> drivePosition;
-    private final Queue<Double> drivePositionQueue;
+    // private Queue<Double> drivePositionQueue;
     private final StatusSignal<AngularVelocity> driveVelocity;
     private final StatusSignal<Voltage> driveAppliedVolts;
     private final StatusSignal<Current> driveCurrent;
 
     private final StatusSignal<Angle> turnAbsolutePosition;
     private final StatusSignal<Angle> turnPosition;
-    private final Queue<Double> turnPositionQueue;
+    // private Queue<Double> turnPositionQueue;
     private final StatusSignal<AngularVelocity> turnVelocity;
     private final StatusSignal<Voltage> turnAppliedVolts;
     private final StatusSignal<Current> turnCurrent;
@@ -67,9 +67,8 @@ public class SwerveModuleTalonFX implements SwerveModuleIO {
         configDevices(index);
 
         drivePosition = driveTalon.getPosition(true);
-        drivePositionQueue =
-        PhoenixOdometryThread.getInstance(constants).registerSignal(driveTalon.getPosition()
-        .clone());
+        // drivePositionQueue =
+        // PhoenixOdometryThread.getInstance(constants).registerSignal(driveTalon.getPosition().clone());
         driveVelocity = driveTalon.getVelocity(false);
         driveAppliedVolts = driveTalon.getMotorVoltage(false);
         driveCurrent = driveTalon.getStatorCurrent(false);
@@ -79,8 +78,8 @@ public class SwerveModuleTalonFX implements SwerveModuleIO {
         turnTalon.setPosition(turnAbsolutePosition.getValue().in(Rotations));
 
         turnPosition = turnTalon.getPosition(true);
-        turnPositionQueue =
-        PhoenixOdometryThread.getInstance(constants).registerSignal(turnTalon.getPosition().clone());
+        //turnPositionQueue =
+        //PhoenixOdometryThread.getInstance(constants).registerSignal(turnTalon.getPosition().clone());
         turnVelocity = turnTalon.getVelocity(false);
         turnAppliedVolts = turnTalon.getMotorVoltage(false);
         turnCurrent = turnTalon.getStatorCurrent(false);
@@ -163,13 +162,13 @@ public class SwerveModuleTalonFX implements SwerveModuleIO {
         data.absoluteSteerPosition = new Rotation2d(turnAbsolutePosition.getValue().in(Radians));// Radians to Rotation2d
         data.isAbsoluteSteerConnected = BaseStatusSignal.isAllGood(turnAbsolutePosition);
 
-        data.odometryDrivePositionsRad =
-        drivePositionQueue.stream().mapToDouble(Units::rotationsToRadians).toArray();
-        data.odometryTurnPositions =
-        turnPositionQueue.stream().map(Rotation2d::fromRotations).toArray(Rotation2d[]::new);
+        // data.odometryDrivePositionsRad =
+        // drivePositionQueue.stream().mapToDouble(Units::rotationsToRadians).toArray();
+        // data.odometryTurnPositions =
+        // turnPositionQueue.stream().map(Rotation2d::fromRotations).toArray(Rotation2d[]::new);
 
-        drivePositionQueue.clear();
-        turnPositionQueue.clear();
+        // drivePositionQueue.clear();
+        // turnPositionQueue.clear();
 
     }
 

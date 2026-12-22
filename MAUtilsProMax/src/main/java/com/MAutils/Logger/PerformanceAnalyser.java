@@ -185,7 +185,7 @@ public class PerformanceAnalyser {
 
     private static void runCurrent() {
         for (int i = 0; i < subsystems.length; i++) {
-            systemCurrents[i] += subsystems[i].getCurrent(); //TODO if you use this only as a temp varubal just call the subsystems[i].getCurrent() 
+            systemCurrents[i] += subsystems[i].getStatorCurrent(); //TODO if you use this only as a temp varubal just call the subsystems[i].getCurrent() 
             //TODO the getcurrent isnt the suppley one its the stator one, you whant the supply
             currentPrecents[i] = new MeasureEntry(subsystems[i].getName(), systemCurrents[i] / sumOfCurrents * 100); // TODO instade of all the time create a new enrtry you can just add the systemcurrent/PDH.getTotalCurrent() * loop time right this code mean nothing in the pysical snese          //TODO why not use the getTotalCurrent func
 

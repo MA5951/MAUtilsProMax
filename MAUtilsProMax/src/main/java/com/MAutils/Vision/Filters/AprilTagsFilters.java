@@ -136,17 +136,17 @@ public class AprilTagsFilters {
     }
 
     public double getOFOM() {
+        if (isValid()) return  1;
         return 0;
     }
 
     public boolean isValid() {
-        if (currentPose == null || currentTag == null || amountOftagsSeen < config.minTagsSeen) return false;   
-
+        if (currentPose == null || currentTag == null || amountOftagsSeen < config.minTagsSeen) return false;  
         if (Math.abs(currentPose.getX()) < 1e-3) return false;
         if (Math.abs(currentPose.getY()) < 1e-3) return false;
 
         if (isOutOfField()) return false;
-        if (isTagAmbiguousTooBig()) return false;
+        //if (isTagAmbiguousTooBig()) return false;
         if (isAngularVelocityOutTolerance() || isLinearVelocityOutTolerance()) return false;
         if (isTagSizeTooSmall()) return false; 
         if (isImpossiblePose()) return false;

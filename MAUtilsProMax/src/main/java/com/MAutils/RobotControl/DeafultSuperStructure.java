@@ -3,7 +3,6 @@ package com.MAutils.RobotControl;
 
 import java.util.function.Supplier;
 
-import com.MAutils.PoseEstimation.PoseEstimationMA;
 import com.MAutils.PoseEstimation.PoseEstimator;
 
 import edu.wpi.first.math.geometry.Pose2d;
@@ -38,6 +37,12 @@ public abstract class DeafultSuperStructure {
     }
 
     
+    public static double getAbsAngleToTarget(Pose2d currPose2d, Pose2d targetPose2d) {
+        double xDis = targetPose2d.getX() - currPose2d.getX();
+        double yDis = targetPose2d.getY() - currPose2d.getY();
+        double angle = Math.atan2(yDis, xDis);
 
+        return Math.toDegrees(angle);
+    }
     
 }

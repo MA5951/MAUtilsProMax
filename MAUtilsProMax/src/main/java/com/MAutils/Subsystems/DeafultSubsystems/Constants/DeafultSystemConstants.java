@@ -22,6 +22,8 @@ public abstract class DeafultSystemConstants<T> { //TODO ther isnt any point of 
         public final double GEAR;
         public final double STATOR_CURRENT_LIMIT;
         public final boolean CURRENT_LIMIT_ENABLED;
+        public final double SUPPLY_CURRENT_LIMIT;
+        public final boolean SUPPLY_CURRENT_LIMIT_ENABLED;
         public final double MOTOR_LIMIT_CURRENT; //rename to limit current.. its the limit of the system not the motor
         public final String LOG_PATH;
         public final boolean IS_BRAKE;
@@ -44,6 +46,8 @@ public abstract class DeafultSystemConstants<T> { //TODO ther isnt any point of 
                         double gear,
                         boolean currentLimitEnabled,
                         double statorCurrentLimit,
+                        boolean SupplyCurrentLimitEnabled,
+                        double SupplyCurrentLimit,
                         double peakForwardVoltage,
                         double peakReverseVoltage,
                         boolean isBrake,
@@ -71,6 +75,9 @@ public abstract class DeafultSystemConstants<T> { //TODO ther isnt any point of 
                 this.IS_BRAKE = isBrake;
                 this.RAMP_RATE = rampRate;
 
+                this.SUPPLY_CURRENT_LIMIT = SupplyCurrentLimit;
+                this.SUPPLY_CURRENT_LIMIT_ENABLED = SupplyCurrentLimitEnabled;
+
                 masterSimState = master.motorController.getSimState();
                 //TODO its better to change the sim object init to class func
                 this.systemID = LinearSystemId.createDCMotorSystem(
@@ -90,6 +97,8 @@ public abstract class DeafultSystemConstants<T> { //TODO ther isnt any point of 
                                 b.gear,
                                 b.currentLimitEnabled,
                                 b.statorCurrentLimit,
+                                b.supplyCurrentLimitEnabled,
+                                b.supplyCurrentLimit,
                                 b.peakForwardVoltage,
                                 b.peakReverseVoltage,
                                 b.isBrake,
@@ -134,10 +143,12 @@ public abstract class DeafultSystemConstants<T> { //TODO ther isnt any point of 
                 private final Motor[] motors;
 
                 // optionals (defaults mirror field defaults)
-                private double motorLimitCurrent = 65;
+                private double motorLimitCurrent = 1000;
                 private double gear = 1;
                 private boolean currentLimitEnabled = true;
                 private double statorCurrentLimit = 60;
+                private boolean supplyCurrentLimitEnabled = true;
+                private double supplyCurrentLimit = 60;
                 private double peakForwardVoltage = 12;
                 private double peakReverseVoltage = -12;
                 private boolean isBrake = true;
@@ -167,6 +178,12 @@ public abstract class DeafultSystemConstants<T> { //TODO ther isnt any point of 
                 public Builder statorCurrentLimit(boolean enabled, double limit) {
                         this.currentLimitEnabled = enabled;
                         this.statorCurrentLimit = limit;
+                        return this;
+                }
+
+                public Builder supplyCurrentLimit(boolean enabled, double limit) {
+                        this.supplyCurrentLimitEnabled = enabled;
+                        this.supplyCurrentLimit = limit;
                         return this;
                 }
 

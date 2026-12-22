@@ -5,7 +5,6 @@ import com.MAutils.Auto.AutoManager;
 import com.MAutils.CanBus.StatusSignalsRunner;
 import com.MAutils.Logger.MALog;
 import com.MAutils.Logger.TelemetryLogger;
-import com.MAutils.PoseEstimation.PoseEstimationMA;
 import com.MAutils.PoseEstimation.PoseEstimator;
 import com.MAutils.Simulation.SimulationManager;
 import com.MAutils.Utils.Constants;
@@ -31,7 +30,6 @@ public class DeafultRobot extends TimedRobot {
 
     private static DeafultRobotContainer ROBOT_CONTAINER;
     private double startLoop = 0;
-    private PowerDistribution pdh = new PowerDistribution();
 
     public DeafultRobot() {
         
@@ -44,7 +42,6 @@ public class DeafultRobot extends TimedRobot {
         PoseEstimator.update();
 
         log();
-
     }
 
     @Override
@@ -129,8 +126,7 @@ public class DeafultRobot extends TimedRobot {
         TelemetryLogger.logCanCanivore("TX", "");// TODO cheack how to do
         TelemetryLogger.logCanCanivore("RX", "");// TODO cheack how to do
         TelemetryLogger.logCanCanivore("Status","");// TODO cheack how to do
-        TelemetryLogger.logPower("Voltage", pdh.getVoltage());
-        TelemetryLogger.logPower("Amp", pdh.getTotalCurrent());
+
 
         TelemetryLogger.logDriverStation("Alliance", DriverStation.getAlliance().toString());
         TelemetryLogger.logDriverStation("Station", DriverStation.getLocation().toString());
